@@ -59,6 +59,12 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(home);
   assert.equal(await page.locator('#project-name').innerText(), 'Kustomize');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(evidence,'home-desktop.png'), fullPage: true });
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: path.join(evidence,'home-mobile.png'), fullPage: true });
+  await page.setViewportSize({width:1440,height:960});
   await page.goto(home + '/orders');
   await page.waitForURL('**/login');
   await page.getByRole('link', { name: 'Create an account' }).click();
