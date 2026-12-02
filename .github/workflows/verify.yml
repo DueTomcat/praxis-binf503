@@ -1,0 +1,52 @@
+name: Verify Kustomize
+on:
+  push:
+    branches: [main, kustomize-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start an empty MongoDB replica set
+        run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for attempt in {1..40}; do
+            if docker exec mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for attempt in {1..40}; do
+            if docker exec mongo mongosh --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install from the checkout
+        run: |
+          (cd backend && npm install)
+          (cd frontend && npm install && npm run build)
+      - name: Run API and browser checks
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/kustomize_test?replicaSet=rs0
+        run: |
+          if [ -f backend/tests/auth.test.js ]; then (cd backend && npm test); fi
+          if [ -f qa/browser.mjs ]; then
+            (cd qa && npm install && npm test)
+          fi
+      - name: Save test evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification
+          path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            qa/package-lock.json
+            qa/evidence/
