@@ -1,0 +1,43 @@
+import React, { useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { api } from './api';
+import { useAuth } from './auth';
+
+export default function Account({ register = false }) {
+  const { user, signIn } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [role, setRole] = useState('customer');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (user) return <Navigate to="/orders" replace />;
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (register) values.role = role;
+    try {
+      const data = await api('/auth/' + (register ? 'register' : 'login'), { method: 'POST', body: values });
+      signIn(data);
+      navigate(location.state?.from || '/orders', { replace: true });
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <main className="account"><Link className="back" to="/">← Home</Link>
+    <h1>{register ? 'Create an account' : 'Welcome back'}</h1>
+    <p>{register ? 'Choose how you’ll work on orders.' : 'Sign in to open your orders.'}</p>
+    <form onSubmit={submit} className="stack">
+      {register && <><fieldset><legend>Account type</legend><div className="choices">
+        {['customer', 'business'].map(value => <label key={value}><input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} />{value === 'customer' ? 'Customer' : 'Business'}</label>)}
+      </div></fieldset><label>Your name<input autoComplete="name" name="name" maxLength="80" required /></label>
+      {role === 'business' && <label>Business name<input autoComplete="organization" name="businessName" maxLength="100" required /></label>}</>}
+      <label>Email address<input name="email" type="email" autoComplete="email" maxLength="254" required /></label>
+      <label>Password<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
+    </form>
+    <p>{register ? 'Already have an account? ' : 'New to Kustomize? '}<Link to={register ? '/login' : '/register'} state={location.state}>{register ? 'Sign in' : 'Create an account'}</Link></p>
+  </main>;
+}
