@@ -3,7 +3,7 @@ const { loadEnvFile } = require('node:process');
 const express = require('express');
 const mongoose = require('mongoose');
 const connectDB = require('./db');
-const User = require('./models/User');
+const orderRouter = require('./routes/orderRoutes');
 const healthRouter = require('./routes/healthRoutes');
 const authRouter = require('./routes/authRoutes');
 const { handleError } = require('./middleware/errors');
@@ -21,13 +21,14 @@ app.use('/api', (req, res, next) => {
 });
 app.use(express.json({ limit: '64kb' }));
 app.use('/api/auth', authRouter);
+app.use('/api', orderRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Page not found.' }));
 app.use(handleError);
 
 async function start() {
   if (process.env.MONGODB_URI) {
     await connectDB(process.env.MONGODB_URI);
-    await User.init();
+    await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   }
   app.listen(3000, () => console.log('Kustomize API listening on http://localhost:3000'));
 }
