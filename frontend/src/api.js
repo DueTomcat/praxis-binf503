@@ -11,7 +11,7 @@ export async function api(path, options = {}) {
   const token = sessionToken.get();
   if (token) headers.set('Authorization', 'Bearer ' + token);
   let body = options.body;
-  if (body != null && !(body instanceof FormData)) {
+  if (body != null && !(body instanceof FormData) && !(body instanceof Blob)) {
     headers.set('Content-Type', 'application/json');
     body = JSON.stringify(body);
   }
@@ -21,7 +21,9 @@ export async function api(path, options = {}) {
     if (response.status === 401 && token && sessionToken.get() === token) {
       window.dispatchEvent(new Event('kustomize:expired'));
     }
-    throw new Error(data.error || 'The request failed. Please try again.');
+    const error = new Error(data.error || 'The request failed. Please try again.');
+    error.status = response.status;
+    throw error;
   }
   if (response.status === 204) return null;
   if (options.blob) return response.blob();
