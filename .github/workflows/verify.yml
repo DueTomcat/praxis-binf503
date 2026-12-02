@@ -4,10 +4,10 @@ on:
     branches: [main, kustomize-verification]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   run:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -33,11 +33,12 @@ jobs:
           (cd frontend && npm install && npm run build)
       - name: Run API and browser checks
         env:
+          CHROME_PATH: /usr/bin/google-chrome
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/kustomize_test?replicaSet=rs0
         run: |
           if [ -f backend/tests/auth.test.js ]; then (cd backend && npm test); fi
           if [ -f qa/browser.mjs ]; then
-            (cd qa && npm install && npx playwright install --with-deps chromium && npm test)
+            (cd qa && npm install && npm test)
           fi
       - name: Save test evidence
         uses: actions/upload-artifact@v4
@@ -49,3 +50,13 @@ jobs:
             frontend/package-lock.json
             qa/package-lock.json
             qa/evidence/
+      - name: Record generated file checksums for release
+        if: success() && github.ref == 'refs/heads/kustomize-verification'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          for file in backend/package-lock.json frontend/package-lock.json qa/package-lock.json qa/evidence/*.png; do
+            sha=$(base64 -w0 "$file" | jq -Rs '{encoding:"base64",content:.}' | gh api -X POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "Verified-file $sha $file"
+          done

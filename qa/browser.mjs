@@ -52,7 +52,7 @@ try {
   const health = await fetch(api + '/api/health');
   assert.equal(await health.text(), '{"status":"ok"}');
   await mkdir(evidence, { recursive: true });
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
   const customer = await browser.newContext({ viewport: { width: 1440, height: 960 } });
   const page = await customer.newPage();
   const errors = [];
