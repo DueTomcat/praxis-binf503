@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
       - name: Start an empty MongoDB replica set
@@ -31,17 +31,20 @@ jobs:
         run: |
           (cd backend && npm install)
           (cd frontend && npm install && npm run build)
+      - name: Check backend dependency advisories
+        working-directory: backend
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/kustomize-audit.json" || true
+          jq -c '.vulnerabilities | to_entries[] | {package:.key,severity:.value.severity,fix:.value.fixAvailable,via:[.value.via[] | if type=="object" then .title else . end]}' "$RUNNER_TEMP/kustomize-audit.json"
       - name: Run API and browser checks
         env:
           CHROME_PATH: /usr/bin/google-chrome
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/kustomize_test?replicaSet=rs0
         run: |
-          if [ -f backend/tests/auth.test.js ]; then (cd backend && npm test); fi
-          if [ -f qa/browser.mjs ]; then
-            (cd qa && npm install && npm test)
-          fi
+          (cd backend && npm test)
+          (cd qa && npm install && npm test)
       - name: Save test evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: verification
