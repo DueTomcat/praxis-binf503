@@ -24,7 +24,7 @@ export function Orders() {
       {!rows.length ? <Empty title={query ? 'No matching orders' : view ? 'No orders here yet' : 'Your order register is empty'}>{query ? 'Try another title or name.' : business ? 'Submitted requests from customers will appear here.' : 'Create a draft when you have a piece in mind.'}</Empty> :
       <div className="order-list"><div className="order-row list-head"><span>Order</span><span>{business ? 'Customer' : 'Business'}</span><span>Status</span><span>Updated</span></div>
       {rows.map(o => <Link className="order-row" key={o._id} to={'/orders/' + o._id}><span className="order-cell"><small>#{orderNumber(o._id)}</small><strong>{o.title}</strong></span>
-        <span className="party">{otherParty(o,user.role)}</span><span><Badge value={o.status} /></span><time>{date(o.updatedAt)}</time></Link>)}</div>}</>}
+        <span className="party">{otherParty(o,user.role)}</span><span><Badge value={o.pendingChange ? 'change_pending' : o.status} /></span><time>{date(o.updatedAt)}</time></Link>)}</div>}</>}
   </>;
 }
 

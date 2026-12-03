@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const User = require('../models/User');
 const Quote = require('../models/Quote');
@@ -56,16 +57,20 @@ async function list(req, res) {
 }
 
 async function detail(req, res) {
-  const order = await orderFor(req.user, req.params.id);
-  const filter = { order: order._id };
-  const quoteFilter = req.user.role === 'business' ? filter : { ...filter, status: { $ne: 'draft' } };
-  await order.populate([{ path: 'customer business', select: 'name businessName' }, { path: 'referenceFiles', select: 'filename' }]);
-  const [quotes, designs, changes] = await Promise.all([
-    Quote.find(quoteFilter).sort({ createdAt: -1, _id: -1 }).lean(),
-    Design.find(filter).sort({ version: -1 }).lean(),
-    ChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean(),
-  ]);
-  res.json({ order, quotes, designs, changes });
+  // Use one snapshot so the header and decision history always describe the same revision.
+  const workspace = await mongoose.connection.transaction(async session => {
+    const order = await orderFor(req.user, req.params.id, session);
+    const filter = { order: order._id };
+    const quoteFilter = req.user.role === 'business' ? filter : { ...filter, status: { $ne: 'draft' } };
+    await order.populate({ path: 'customer', select: 'name businessName', options: { session } });
+    await order.populate({ path: 'business', select: 'name businessName', options: { session } });
+    await order.populate({ path: 'referenceFiles', select: 'filename', options: { session } });
+    const quotes = await Quote.find(quoteFilter).sort({ createdAt: -1, _id: -1 }).session(session).lean();
+    const designs = await Design.find(filter).sort({ version: -1 }).session(session).lean();
+    const changes = await ChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).session(session).lean();
+    return { order: order.toObject(), quotes, designs, changes };
+  }, { readConcern: { level: 'snapshot' } });
+  res.json(workspace);
 }
 
 const edit = changeOrder('customer', async (req, order, session) => {

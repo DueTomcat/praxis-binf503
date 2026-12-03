@@ -87,11 +87,11 @@ export default function Workspace({ id }) {
   const panels = { brief: Brief, quotations: Quotations, designs: Designs, production: Production, changes: Changes };
   const Active = panels[active];
   return <><div className="crumb"><Link to="/orders">Orders</Link><span>/</span><span className="mono">#{orderNumber(id)}</span></div>
-    <div className="page-head"><div><div className="title-meta"><Badge value={order.status} /><span>Revision {order.revision}</span></div>
+    <div className="page-head"><div><div className="title-meta"><Badge value={order.pendingChange ? 'change_pending' : order.status} /><span>Revision {order.revision}</span></div>
       <h1>{order.title}</h1><p>{otherParty(order, user.role)} <span className="dot">·</span> Opened {date(order.createdAt)}</p></div></div>
     <div className={'next-action' + (order.completedAt ? ' finished' : '')}><div><strong>{order.completedAt ? 'Completed' : 'Next step'}</strong><p>{action}</p></div>
       {active !== section && <button onClick={() => changeTab(section)}>View {tabs[section].toLowerCase()} <span aria-hidden="true">→</span></button>}</div>
-    <nav className="tabs" aria-label="Order sections">{Object.entries(tabs).map(([key,label]) => <button key={key} aria-current={key === active ? 'page' : undefined} onClick={() => changeTab(key)}>{label}{key === 'changes' && order.pendingChange && <i aria-label="pending change" />}</button>)}</nav>
+    <nav className="tabs" aria-label="Order sections">{Object.entries(tabs).map(([key,label]) => <button key={key} aria-label={label} aria-describedby={key === 'changes' && order.pendingChange ? 'pending-change-note' : undefined} aria-current={key === active ? 'page' : undefined} onClick={() => changeTab(key)}>{label}{key === 'changes' && order.pendingChange && <><i aria-hidden="true" /><span id="pending-change-note" className="sr-only">Specification change awaiting a decision.</span></>}</button>)}</nav>
     <div className="workspace-grid"><div className="work-body"><Notice error>{error}</Notice><Notice error={notice?.error}>{notice?.message}</Notice><Active ctx={ctx} /></div><Timeline order={order} /></div>
   </>;
 }

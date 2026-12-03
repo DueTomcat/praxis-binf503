@@ -8,7 +8,7 @@ export function Wordmark({ home = false, light = false }) {
   </Link>;
 }
 
-const names = { draft: 'Draft', submitted: 'Submitted', quoted: 'Quote available', design_review: 'Design review',
+const names = { change_pending: 'Change under review', draft: 'Draft', submitted: 'Submitted', quoted: 'Quote available', design_review: 'Design review',
   ready: 'Ready for production', in_progress: 'In production', completed: 'Completed', sent: 'Sent', accepted: 'Accepted',
   rejected: 'Declined', approved: 'Approved', pending: 'Awaiting review', changes_requested: 'Revision requested' };
 export function Badge({ value }) {

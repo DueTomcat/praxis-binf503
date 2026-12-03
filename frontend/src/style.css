@@ -126,7 +126,7 @@ small, .small { font-size: .8rem; }
 .badge i, .tabs i { display: inline-block; width: 6px; height: 6px; border-radius: 100%; background: currentColor; }
 .s-ready, .s-completed, .s-accepted, .s-approved { background: #e1edde; color: #315842; }
 .s-design_review, .s-in_progress { background: #e1e9eb; color: #34535d; }
-.s-pending, .s-quoted, .s-sent { background: #f4e7ca; color: #76551d; }
+.s-pending, .s-quoted, .s-sent, .s-change_pending { background: #f4e7ca; color: #76551d; }
 .s-changes_requested, .s-rejected { background: #f5e1d9; color: #884b35; }
 .register-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0 14px; }
 .register-toolbar > span { font-size: .8rem; color: var(--muted); }
