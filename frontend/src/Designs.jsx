@@ -6,6 +6,7 @@ function DesignVersion({ design, ctx, latest }) {
   const [pin, setPin] = useState(null);
   const [pinText, setPinText] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [writingNote, setWritingNote] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [expanded, setExpanded] = useState(latest);
   const editable =
@@ -77,13 +78,15 @@ function DesignVersion({ design, ctx, latest }) {
   );
   return (
     <article className="record">
-      <div className="record-head">
-        <div>
-          {design.revision !== order.revision && <span className="eyebrow">Earlier specifications</span>}
-          <h3>Design version {design.version}</h3>
+      {!editable && (
+        <div className="record-head">
+          <div>
+            {design.revision !== order.revision && <span className="eyebrow">Earlier specifications</span>}
+            <h3>Design version {design.version}</h3>
+          </div>
+          <Badge value={design.status} />
         </div>
-        <Badge value={design.status} />
-      </div>
+      )}
       {!latest && (
         <button className="text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded ? 'Hide version' : 'View version and feedback'}
@@ -96,6 +99,7 @@ function DesignVersion({ design, ctx, latest }) {
               <button
                 className="pin-canvas"
                 aria-label="Place a feedback pin"
+                aria-describedby={'pin-help-' + design._id}
                 onClick={choose}
                 onKeyDown={nudge}
               >
@@ -106,9 +110,9 @@ function DesignVersion({ design, ctx, latest }) {
             )}
           </div>
           {editable && (
-            <p className="muted small">
-              Click the image to place a pin. With a keyboard, press Enter and use the arrow keys to position
-              it.
+            <p id={'pin-help-' + design._id} className="muted small">
+              Select a spot on the preview to pin feedback.
+              <span className="sr-only"> Press Enter and use the arrow keys to position the pin.</span>
             </p>
           )}
           {!!design.comments.length && (
@@ -147,41 +151,63 @@ function DesignVersion({ design, ctx, latest }) {
           )}
           {design.feedback && <blockquote>{design.feedback}</blockquote>}
           {design.decidedAt && <small className="muted">Decision recorded {date(design.decidedAt)}</small>}
-          {editable && (
+          {editable && !pin && (
             <div className="stack">
-              <label>
-                Revision note <span className="optional">Optional with a pin</span>
-                <textarea
-                  rows="2"
-                  maxLength="1000"
-                  value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                />
-              </label>
               <div className="actions">
                 <button
                   className="primary"
-                  disabled={busy || !!pin}
+                  disabled={busy || !loaded}
                   onClick={() =>
                     act(url + '/decision', 'POST', { decision: 'approve' }, 'Design approved for this brief.')
                   }
                 >
                   Approve design
                 </button>
-                <button
-                  disabled={busy || !!pin || (!feedback.trim() && !design.comments.length)}
-                  onClick={() =>
+                {!writingNote && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (design.comments.length)
+                        act(url + '/decision', 'POST', { decision: 'revise' }, 'Design revision requested.');
+                      else setWritingNote(true);
+                    }}
+                  >
+                    Request revision
+                  </button>
+                )}
+              </div>
+              {writingNote && (
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
                     act(
                       url + '/decision',
                       'POST',
                       { decision: 'revise', feedback },
                       'Design revision requested.'
-                    )
-                  }
+                    );
+                  }}
                 >
-                  Request revision
-                </button>
-              </div>
+                  <label>
+                    What should change?
+                    <textarea
+                      required
+                      autoFocus
+                      rows="2"
+                      maxLength="1000"
+                      value={feedback}
+                      onChange={(e) => setFeedback(e.target.value)}
+                    />
+                  </label>
+                  <div className="actions">
+                    <button disabled={busy || !feedback.trim()}>Send revision request</button>
+                    <button type="button" className="text-button" onClick={() => setWritingNote(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
         </>
