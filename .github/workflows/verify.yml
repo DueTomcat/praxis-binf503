@@ -59,4 +59,8 @@ jobs:
           for file in backend/package-lock.json frontend/package-lock.json qa/package-lock.json qa/evidence/*.png; do
             sha=$(base64 -w0 "$file" | jq -Rs '{encoding:"base64",content:.}' | gh api -X POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
             echo "Verified-file $sha $file"
+            if [[ "$file" == *.png ]]; then
+              textsha=$(base64 -w0 "$file" | jq -Rs '{encoding:"utf-8",content:.}' | gh api -X POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+              echo "Evidence-text $textsha $file"
+            fi
           done
