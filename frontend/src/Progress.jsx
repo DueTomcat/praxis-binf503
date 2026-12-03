@@ -4,17 +4,28 @@ import { Badge, date, Empty, Panel, SpecFields } from './ui';
 function Step({ step, ctx, planning }) {
   const [editing,setEditing]=useState(false);
   const [name,setName]=useState(step.name);
+  const [pendingCompletion, setPendingCompletion] = useState(null);
+  const checked = pendingCompletion ?? step.completed;
   const {order,business,busy,act}=ctx;
   const url='/production/steps/'+step._id;
-  return <li className={'step'+(step.completed?' checked':'')}><span className="step-index">{String(step.order).padStart(2,'0')}</span>
+  async function toggle(event) {
+    const completed = event.target.checked;
+    setPendingCompletion(completed);
+    try {
+      await act(url, 'PATCH', { completed }, 'Progress updated.');
+    } finally {
+      setPendingCompletion(null);
+    }
+  }
+  return <li className={'step'+(checked?' checked':'')}><span className="step-index">{String(step.order).padStart(2,'0')}</span>
     {editing && planning ? <form className="inline-form" onSubmit={async e=>{e.preventDefault();if(await act(url,'PATCH',{name},'Step renamed.'))setEditing(false);}}>
       <label className="grow">Step name<input value={name} required maxLength="100" onChange={e=>setName(e.target.value)} /></label>
       <button disabled={busy}>Save</button><button type="button" className="text-button" onClick={()=>setEditing(false)}>Cancel</button></form> :
     <><div className="grow"><strong>{step.name}</strong>{step.completedAt && <small>Finished {date(step.completedAt)}</small>}</div>
       {business && planning && <div className="actions small-actions"><button className="text-button" onClick={()=>{setName(step.name);setEditing(true);}}>Rename</button>
         <button className="text-button" disabled={busy} onClick={()=>act(url,'DELETE',null,'Step removed.')}>Remove</button></div>}
-      {business && order.status==='in_progress' ? <label className="check"><input type="checkbox" checked={step.completed} disabled={busy}
-        aria-label={'Complete '+step.name} onChange={e=>act(url,'PATCH',{completed:e.target.checked},'Progress updated.')} />Done</label> :
+      {business && order.status==='in_progress' ? <label className="check"><input type="checkbox" checked={checked} disabled={busy}
+        aria-label={'Complete '+step.name} onChange={toggle} />{checked ? 'Done' : 'Mark done'}</label> :
       !planning && <small>{step.completed?'Done':'Pending'}</small>}</>}
   </li>;
 }

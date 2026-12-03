@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import mongoose from '../backend/node_modules/mongoose/index.js';
+import { runJourney } from './journey.mjs';
+import { createRequire } from 'node:module';
+const fromBackend = createRequire(new URL('../backend/package.json', import.meta.url));
+const mongoose = fromBackend('mongoose');
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const evidence = path.join(root, 'qa', 'evidence');
@@ -42,39 +45,45 @@ async function stop(child) {
   }
 }
 let browser;
+let ownEnvFile = false;
+const envPath = path.join(root, 'backend', '.env');
 try {
   for (const url of [api + '/api/health', home]) {
     if (await fetch(url).then(() => true).catch(() => false)) throw new Error('Stop the service already using ' + url);
   }
-  start('backend', ['start'], { MONGODB_URI: databaseURI, JWT_SECRET: secret });
-  start('frontend', ['run', 'dev', '--', '--strictPort']);
+  const example = await readFile(path.join(root, 'backend', '.env.example'), 'utf8');
+  assert.deepEqual(example.trim().split(/\r?\n/).sort(), ['JWT_SECRET=', 'MONGODB_URI=']);
+  const contents = 'MONGODB_URI=' + databaseURI + '\nJWT_SECRET=' + secret + '\n';
+  try {
+    await writeFile(envPath, contents, { flag: 'wx', mode: 0o600 });
+    ownEnvFile = true;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+  // In a fresh checkout the normal start command reads the grading values from .env.
+  const settings = ownEnvFile ? { MONGODB_URI: undefined, JWT_SECRET: undefined } : { MONGODB_URI: databaseURI, JWT_SECRET: secret };
+  let backend = start('backend', ['start'], settings);
+  start('frontend', ['run', 'dev']);
   await Promise.all([ready(api + '/api/health'), ready(home)]);
   const health = await fetch(api + '/api/health');
+  assert.equal(health.status, 200);
   assert.equal(await health.text(), '{"status":"ok"}');
   await mkdir(evidence, { recursive: true });
   browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
-  const customer = await browser.newContext({ viewport: { width: 1440, height: 960 } });
-  const page = await customer.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.goto(home);
-  assert.equal(await page.locator('#project-name').innerText(), 'Kustomize');
-  await page.goto(home + '/orders');
-  await page.waitForURL('**/login');
-  await page.getByRole('link', { name: 'Create an account' }).click();
-  await page.getByLabel('Your name').fill('Maya Farid');
-  await page.getByLabel('Email address').fill('maya@example.test');
-  await page.getByLabel('Password', { exact: true }).fill('Studio-demo-2026');
-  await page.screenshot({ path: path.join(evidence,'01-account.png') });
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await page.waitForURL('**/orders');
-  await page.reload();
-  await page.getByRole('button', { name: 'Sign out' }).waitFor();
-  assert.deepEqual(errors, []);
-  console.log('Public homepage, sign-up, protected redirect and persisted session passed in Chromium.');
+  async function restart() {
+    await stop(backend);
+    for (let i = 0; i < 60; i++) {
+      if (!await fetch(api + '/api/health').then(() => true).catch(() => false)) break;
+      await pause(100);
+    }
+    backend = start('backend', ['start'], settings);
+    await ready(api + '/api/health');
+  }
+  await runJourney({ browser, home, evidence, root, restart });
 } finally {
   try { await browser?.close(); } finally {
     await Promise.all(children.map(stop));
+    if (ownEnvFile) await unlink(envPath);
     await mongoose.connect(testUri, { dbName });
     if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
     await mongoose.disconnect();

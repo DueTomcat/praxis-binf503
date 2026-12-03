@@ -1,7 +1,7 @@
 name: Verify Kustomize
 on:
   push:
-    branches: [main, kustomize-verification]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
       - name: Start an empty MongoDB replica set
@@ -36,17 +36,12 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/kustomize_test?replicaSet=rs0
         run: |
-          if [ -f backend/tests/auth.test.js ]; then (cd backend && npm test); fi
-          if [ -f qa/browser.mjs ]; then
-            (cd qa && npm install && npm test)
-          fi
+          (cd backend && npm test)
+          (cd qa && npm install && npm test)
+          git diff --exit-code -- backend/package-lock.json frontend/package-lock.json qa/package-lock.json
       - name: Save test evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: verification
-          path: |
-            backend/package-lock.json
-            frontend/package-lock.json
-            qa/package-lock.json
-            qa/evidence/
+          name: kustomize-presentation-evidence
+          path: qa/evidence/
