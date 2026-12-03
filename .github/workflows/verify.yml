@@ -54,7 +54,7 @@ jobs:
             qa/package-lock.json
             qa/evidence/
       - name: Record generated file checksums for release
-        if: success() && github.ref == 'refs/heads/kustomize-verification'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/kustomize-verification' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

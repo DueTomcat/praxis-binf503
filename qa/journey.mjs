@@ -15,7 +15,7 @@ export async function runJourney({ browser, home, evidence, root, restart }) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text() + ' ' + m.location().url); });
     return page;
   }
   async function shot(page, name) {

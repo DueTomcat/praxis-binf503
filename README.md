@@ -49,15 +49,17 @@ Kustomize is a web app for businesses that make customized products, such as fur
 
 ## 5. Data model
 
+Each quotation and design records the order-brief revision it covers. Earlier decisions and feedback remain available when the brief changes.
+
 ### User
 
 ```js
 const userSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true, lowercase: true },
-  password: { type: String, required: true }, // stored hashed, never as plain text
-  role: { type: String, enum: ['customer', 'business'], required: true },
-  businessName: { type: String, default: '' },
+  name: { type: String, required: true, trim: true, maxlength: 80 },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
+  password: { type: String, required: true, select: false }, // bcrypt hash
+  role: { type: String, enum: ['customer', 'business'], required: true, default: 'customer' },
+  businessName: { type: String, trim: true, maxlength: 100, default: '' },
 }, { timestamps: true });
 ```
 
@@ -65,12 +67,13 @@ const userSchema = new mongoose.Schema({
 
 ```js
 const orderSchema = new mongoose.Schema({
-  customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  business: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  business: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   title: { type: String, required: true },
   description: { type: String, default: '' },
   quantity: { type: Number, required: true, min: 1 },
   specifications: [{
+    _id: false,
     name: { type: String, required: true },
     value: { type: String, required: true },
   }],
@@ -78,6 +81,11 @@ const orderSchema = new mongoose.Schema({
   revision: { type: Number, default: 1 },
   acceptedQuote: { type: mongoose.Schema.Types.ObjectId, ref: 'Quote', default: null },
   approvedDesign: { type: mongoose.Schema.Types.ObjectId, ref: 'Design', default: null },
+  pendingChange: { type: mongoose.Schema.Types.ObjectId, ref: 'ChangeRequest', default: null },
+  submittedAt: Date,
+  startedAt: Date,
+  completedAt: Date,
+  clientKey: { type: String, select: false },
   status: {
     type: String,
     enum: ['draft', 'submitted', 'quoted', 'design_review', 'ready', 'in_progress', 'completed'],
@@ -99,11 +107,14 @@ const quoteSchema = new mongoose.Schema({
   order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true },
   revision: { type: Number, required: true },
   options: [{
+    _id: false,
     name: { type: String, required: true },
     price: { type: Number, required: true, min: 0 },
     estimatedDays: { type: Number, required: true, min: 1 },
   }],
   selectedOption: { type: Number, default: null },
+  sentAt: Date,
+  decidedAt: Date,
   status: {
     type: String,
     enum: ['draft', 'sent', 'accepted', 'rejected'],
@@ -119,12 +130,15 @@ const designSchema = new mongoose.Schema({
   order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true },
   revision: { type: Number, required: true },
   version: { type: Number, required: true },
+  feedback: String,
+  decidedAt: Date,
   image: { type: mongoose.Schema.Types.ObjectId, ref: 'File', required: true },
   comments: [{
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     text: { type: String, required: true },
-    x: { type: Number, min: 0, max: 1 },
-    y: { type: Number, min: 0, max: 1 },
+    x: { type: Number, min: 0, max: 1, required: true },
+    y: { type: Number, min: 0, max: 1, required: true },
+    createdAt: { type: Date, default: Date.now },
   }],
   status: {
     type: String,
@@ -142,7 +156,7 @@ const fileSchema = new mongoose.Schema({
   uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   filename: { type: String, required: true },
   mimeType: { type: String, required: true },
-  data: { type: Buffer, required: true }, // image data
+  data: { type: Buffer, required: true, select: false }, // validated WebP image
 }, { timestamps: true });
 ```
 
@@ -154,7 +168,10 @@ const changeRequestSchema = new mongoose.Schema({
   requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   fromRevision: { type: Number, required: true },
   reason: { type: String, required: true },
+  decidedAt: Date,
+  previousSpecifications: [{ _id: false, name: { type: String, required: true }, value: { type: String, required: true } }],
   proposedSpecifications: [{
+    _id: false,
     name: { type: String, required: true },
     value: { type: String, required: true },
   }],
@@ -166,7 +183,11 @@ const changeRequestSchema = new mongoose.Schema({
 }, { timestamps: true });
 ```
 
+A unique order-and-version index prevents duplicate design versions. A unique customer-and-request-key index makes retrying draft creation safe. Order transitions use MongoDB transactions. The browser sends the document version with edits so a stale page cannot silently overwrite a newer decision.
+
 ## 6. Run it locally
+
+Use Node.js 22.12 or newer on the 22.x line and npm. Use MongoDB Atlas or a local MongoDB replica set. The database user needs read/write access. For Atlas, allow connections from the machine running the backend.
 
 ### Back end
 
@@ -174,17 +195,20 @@ const changeRequestSchema = new mongoose.Schema({
 cd backend
 npm install
 cp .env.example .env
-npm start
 ```
 
-The API runs at `http://localhost:3000`.
+In PowerShell, the copy command is `Copy-Item .env.example .env`. Set both values in `backend/.env`.
 
-| Environment variable | Description |
+| Variable | Value |
 |---|---|
-| `MONGODB_URI` | MongoDB connection string |
-| `JWT_SECRET` | Secret used to sign authentication tokens |
+| `MONGODB_URI` | MongoDB connection string including the database name. An empty database works. |
+| `JWT_SECRET` | A private, randomly generated secret used to sign and verify login tokens. Keep it stable across restarts. |
+
+Run `npm start` in `backend/`. The API listens on port 3000. Opening `http://localhost:3000/api/health` returns `{"status":"ok"}`.
 
 ### Front end
+
+Open a second terminal at the repository root.
 
 ```bash
 cd frontend
@@ -192,4 +216,10 @@ npm install
 npm run dev
 ```
 
-The frontend runs at `http://localhost:5173` by default.
+Open `http://localhost:5173`. Vite forwards API requests to port 3000. Register a business account and a separate customer account. The customer can then select that business when creating a draft. Two browser profiles let you use both accounts side by side.
+
+### Checks
+
+- In `frontend/`, run `npm run build` for the production bundle.
+- For the API tests, set `TEST_MONGODB_URI` in your shell to a dedicated test replica set, then run `npm test` in `backend/`.
+- For the browser journey, stop the two app servers, keep the test URI set, then run `npm install`, `npx playwright install chromium` and `npm test` in `qa/`. The suite starts both apps, creates an isolated database and saves screenshots in `qa/evidence/`. The test account needs permission to create and drop its temporary databases.
