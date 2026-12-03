@@ -185,9 +185,13 @@ const changeRequestSchema = new mongoose.Schema({
 
 A unique order-and-version index prevents duplicate design versions. A unique customer-and-request-key index makes retrying draft creation safe. Order transitions use MongoDB transactions. The browser sends the document version with edits so a stale page cannot silently overwrite a newer decision.
 
+Studio branding is stored on the business User. The profile contains its category, description, location, optional social links, and references to public StudioImage documents for its logo, cover and portfolio. Each StudioImage belongs to one business and stores validated WebP bytes. Private order reference images and design previews use the separate File model and require order access.
+
+A studio can send a proposed brief to a returning customer or to a customer who shares their private invitation code. The order records its origin in `startedByBusiness`. It stays a draft until the customer confirms it. Ordinary customer drafts remain visible only to the customer.
+
 ## 6. Run it locally
 
-Use Node.js 22.12 or newer on the 22.x line and npm. Use MongoDB Atlas or a local MongoDB replica set. The database user needs read/write access. For Atlas, allow connections from the machine running the backend.
+Use Node.js 22.12+ on the 22.x line, or Node.js 24, with npm. Use MongoDB Atlas or a local MongoDB replica set. The database user needs read/write access. For Atlas, allow connections from the machine running the backend.
 
 ### Back end
 
@@ -216,10 +220,20 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite forwards API requests to port 3000. Register a business account and a separate customer account. The customer can then select that business when creating a draft. Two browser profiles let you use both accounts side by side.
+Open `http://localhost:5173`. Vite forwards API requests to port 3000. Register a business account and a separate customer account. Open Explore, visit the studio and select **Request a custom piece**. Each studio has a shareable page under `/studios/:id`. Customers can sign in or register from that page and return to the same request. Two separate browser profiles let you use both accounts side by side.
+
+### Windows demonstration
+
+From a checkout on 64-bit Windows, double-click `START-DEMO.cmd`. On the first run it installs the locked dependencies and downloads a checksum-verified portable MongoDB 8. Later launches reuse the local installation and saved progress. Open `http://127.0.0.1:5173`.
+
+Open `.local-demo/DEMO-ACCOUNTS.txt` for the generated customer and studio logins. Use a normal browser window as Maya and an Incognito window or a second browser as the maker. Maya's bench is awaiting design approval, her embroidered hoodie is being made and her espresso cups are complete. Each studio opens its own work queue.
+
+Run `RESET-DEMO.cmd` while the demo is running to restore the sample accounts’ prepared orders and the three studio profiles. `STOP-DEMO.cmd` stops the services and keeps progress. The launcher uses the dedicated local `kustomize_studio_demo` database on port 27027. Normal backend startup uses your configured URI and starts without sample records. Passwords, settings and database files stay in the ignored `.local-demo/` folder.
 
 ### Checks
 
 - In `frontend/`, run `npm run build` for the production bundle.
 - For the API tests, set `TEST_MONGODB_URI` in your shell to a dedicated test replica set, then run `npm test` in `backend/`.
 - For the browser journey, stop the two app servers, keep the test URI set, then run `npm install`, `npx playwright install chromium` and `npm test` in `qa/`. The suite starts both apps, creates an isolated database and saves screenshots in `qa/evidence/`. The test account needs permission to create and drop its temporary databases.
+
+- With the Windows demo running and the QA dependencies installed, `node qa/demo.mjs` from the root checks the prepared customer and maker views at desktop and phone widths. The regular browser suite can use different ports via `KUSTOMIZE_QA_API_PORT` and `KUSTOMIZE_QA_WEB_PORT` while the demo stays open.

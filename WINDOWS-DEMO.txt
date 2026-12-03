@@ -1,0 +1,13 @@
+Kustomize on Windows
+
+Double-click START-DEMO.cmd in this folder. It opens http://127.0.0.1:5173.
+First-time setup installs the locked dependencies and downloads portable MongoDB. Keep the launcher running while demonstrating.
+Use .local-demo\DEMO-ACCOUNTS.txt for the generated logins. Open Chrome normally for Maya and use an Incognito window or a second browser for the maker.
+
+Maya has three orders. Northline Studio's bench needs a design decision, Loop Threadworks is making the embroidered hoodie, and Saha Clay completed the espresso cups.
+Open Explore, choose a studio and request a piece to try a new order. Each business opens its own Work queue.
+For a request from a studio, choose a returning customer or use the customer's invitation code from Profile. The customer confirms the request.
+
+RESET-DEMO.cmd restores the sample orders, studio branding and gallery while the demo is running. It resets rehearsal orders between the sample customers and sample studios in kustomize_studio_demo.
+STOP-DEMO.cmd closes this demo. A normal start keeps your progress. The earlier kustomize_demo database stays available in the same local MongoDB installation.
+Local passwords, database files and process settings live only under .local-demo.
