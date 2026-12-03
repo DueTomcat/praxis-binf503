@@ -6,7 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { runJourney } from './journey.mjs';
-import mongoose from '../backend/node_modules/mongoose/index.js';
+import { createRequire } from 'node:module';
+const fromBackend = createRequire(new URL('../backend/package.json', import.meta.url));
+const mongoose = fromBackend('mongoose');
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const evidence = path.join(root, 'qa', 'evidence');

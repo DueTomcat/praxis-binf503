@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import { benchDrawing } from './bench.mjs';
 
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
@@ -127,7 +128,9 @@ export async function runJourney({ browser, home, evidence, root, restart }) {
     async function sendDesign(version) {
       await maker.reload();
       await tab(maker,'Designs');
-      await maker.getByLabel('New design preview').setInputFiles(await benchDrawing(version));
+      const drawing = await benchDrawing(version);
+      await writeFile(path.join(evidence, drawing.name), drawing.buffer);
+      await maker.getByLabel('New design preview').setInputFiles(drawing);
       await click(maker,'Upload image');
       await saved(maker,'Design version shared');
       await customer.reload();

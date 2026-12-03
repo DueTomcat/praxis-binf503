@@ -1,4 +1,6 @@
-import sharp from '../backend/node_modules/sharp/lib/index.js';
+import { createRequire } from 'node:module';
+const fromBackend = createRequire(new URL('../backend/package.json', import.meta.url));
+const sharp = fromBackend('sharp');
 
 // These measured drawings are uploaded through the normal file input during the demonstration.
 export async function benchDrawing(version) {
