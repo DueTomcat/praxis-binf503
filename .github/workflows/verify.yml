@@ -45,3 +45,49 @@ jobs:
         with:
           name: kustomize-presentation-evidence
           path: qa/evidence/
+
+  windows-demo:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Install the Windows demonstration
+        shell: pwsh
+        run: ./demo/setup.ps1 -InstallChecks
+      - name: Launch, reset and use the Windows demonstration
+        shell: pwsh
+        env:
+          CHROME_PATH: C:\Program Files\Google\Chrome\Application\chrome.exe
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27027/kustomize_test?replicaSet=kustomizeDemo&directConnection=true
+          KUSTOMIZE_QA_API_PORT: '3347'
+          KUSTOMIZE_QA_WEB_PORT: '5357'
+        run: |
+          $manager = Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList @('demo/run.cjs','--no-open') -WindowStyle Hidden -PassThru
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($manager.HasExited) { throw 'The Windows demo exited during startup.' }
+              if (Test-Path -LiteralPath '.local-demo/DEMO-ACCOUNTS.txt') { $ready = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw 'The demo did not finish preparing its accounts.' }
+            foreach ($i in 1..2) {
+              node demo/control.cjs prepare
+              if ($LASTEXITCODE) { throw 'Demo reset failed.' }
+            }
+            node qa/demo.mjs
+            if ($LASTEXITCODE) { throw 'The prepared Windows UI checks failed.' }
+            npm.cmd test --prefix qa
+            if ($LASTEXITCODE) { throw 'The empty-database browser journey failed.' }
+          } finally {
+            if (!$manager.HasExited) { node demo/control.cjs stop }
+          }
+      - name: Save Windows demo screenshots
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-demo-screens
+          path: qa/evidence/studios/
