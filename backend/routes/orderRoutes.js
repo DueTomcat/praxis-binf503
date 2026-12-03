@@ -11,6 +11,9 @@ const { HttpError } = require('../middleware/errors');
 
 const router = express.Router();
 router.use(requireUser);
+router.post('/account/order-code', orders.orderCode);
+router.get('/studio/customers', orders.customers);
+router.post('/orders/from-business', orders.fromBusiness);
 router.get('/businesses', orders.businesses);
 router.route('/orders').get(orders.list).post(orders.create);
 router.route('/orders/:id').get(orders.detail).patch(orders.edit).delete(orders.remove);

@@ -28,12 +28,20 @@ const create = changeOrder('business', async (req, order, session) => {
   const open = await Quote.exists({ order: order._id, revision: order.revision, status: { $in: ['draft', 'sent'] } }).session(session);
   allowed(!order.acceptedQuote && !open, 'There is already an active quotation for this revision.');
   const quote = new Quote({ order: order._id, revision: order.revision, options: options(req.body?.options) });
+  if (req.body?.send === true) {
+    quote.status = 'sent';
+    quote.sentAt = new Date();
+    order.status = 'quoted';
+  }
   await quote.save({ session });
   return { id: quote.id };
 }, 201);
 const edit = changeOrder('business', async (req, order, session) => {
   const quote = await current(req, order, session, 'draft');
   quote.options = options(req.body?.options);
+  if (req.body?.send === true) {
+    quote.status = 'sent'; quote.sentAt = new Date(); order.status = 'quoted';
+  }
   await quote.save({ session });
 });
 const remove = changeOrder('business', async (req, order, session) => {

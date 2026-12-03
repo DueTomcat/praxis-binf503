@@ -8,7 +8,7 @@ function objectId(id) {
 }
 
 function belongsTo(user) {
-  return user.role === 'business' ? { business: user.id, status: { $ne: 'draft' } } : { customer: user.id };
+  return user.role === 'business' ? { business: user.id, $or: [{ status: { $ne: 'draft' } }, { startedByBusiness: true }] } : { customer: user.id };
 }
 
 async function orderFor(user, id, session = null) {

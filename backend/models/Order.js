@@ -30,6 +30,7 @@ const schema = new Schema({
   submittedAt: Date,
   startedAt: Date,
   completedAt: Date,
+  startedByBusiness: { type: Boolean, default: false },
   clientKey: { type: String, select: false },
 }, { timestamps: true });
 schema.index({ customer: 1, clientKey: 1 }, { unique: true, partialFilterExpression: { clientKey: { $type: 'string' } } });

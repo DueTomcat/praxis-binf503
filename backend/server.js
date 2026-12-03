@@ -21,6 +21,7 @@ app.use('/api', (req, res, next) => {
 });
 app.use(express.json({ limit: '64kb' }));
 app.use('/api/auth', authRouter);
+app.use('/api', require('./routes/studioRoutes'));
 app.use('/api', orderRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Page not found.' }));
 app.use(handleError);

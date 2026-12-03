@@ -40,6 +40,9 @@ const start = changeOrder('business', async (req, order, session) => {
   const quote = await Quote.exists({ ...scope, _id: order.acceptedQuote, status: 'accepted' }).session(session);
   const design = await Design.exists({ ...scope, _id: order.approvedDesign, status: 'approved' }).session(session);
   allowed(quote && design, 'Current approvals are required.');
+  if (!order.productionSteps.length && req.body?.useDefaults === true) {
+    order.productionSteps.push({ name: 'Make the piece', order: 1 }, { name: 'Finishing check', order: 2 });
+  }
   allowed(order.productionSteps.length > 0, 'Add at least one production step.');
   order.status = 'in_progress';
   order.startedAt = new Date();
