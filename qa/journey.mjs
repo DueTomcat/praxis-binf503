@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { benchDrawing } from './bench.mjs';
 
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
@@ -25,7 +26,7 @@ export async function runJourney({ browser, home, evidence, root, restart }) {
   }
   const customer = await newPage();
   const maker = await newPage();
-  const password = 'Studio-demo-2026';
+  const password = randomBytes(18).toString('hex');
   try {
     await customer.goto(home);
     assert.equal(await customer.locator('#project-name').innerText(), 'Kustomize');
