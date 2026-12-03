@@ -4,7 +4,7 @@ import { api } from './api';
 
 export function Wordmark({ home = false, light = false }) {
   return <Link to="/" aria-label="Kustomize home" className={'wordmark' + (light ? ' light' : '')}>
-    <span className="mark" aria-hidden="true"><i /></span><span id={home ? 'project-name' : undefined}>Kustomize</span>
+    <span id={home ? 'project-name' : undefined} className="brand-name"><span className="brand-k">K</span>ustomize</span>
   </Link>;
 }
 
@@ -25,8 +25,6 @@ export function Panel({ title, children, action }) {
 }
 export const money = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EGP', maximumFractionDigits: 2 }).format(value);
 export const date = value => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
-export const orderNumber = id => id.slice(-6).toUpperCase();
-export const otherParty = (order, role) => role === 'business' ? order.customer.name : order.business.businessName || order.business.name;
 
 export function useData(path) {
   const [data, setData] = useState(null);

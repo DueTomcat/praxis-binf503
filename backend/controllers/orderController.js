@@ -85,8 +85,8 @@ async function fromBusiness(req, res) {
 
 async function list(req, res) {
   const orders = await Order.find(belongsTo(req.user))
-    .select('title status revision customer business updatedAt startedByBusiness submittedAt pendingChange acceptedQuote approvedDesign startedAt completedAt productionSteps referenceFiles')
-    .populate('customer', 'name').populate('business', 'name businessName studio.logo studio.category')
+    .select('title status quantity revision customer business updatedAt startedByBusiness submittedAt pendingChange acceptedQuote approvedDesign startedAt completedAt productionSteps referenceFiles')
+    .populate('customer', 'name businessName').populate('business', 'name businessName studio.logo studio.category')
     .sort({ updatedAt: -1, _id: -1 }).lean();
   const recent = await Design.aggregate([
     { $match: { order: { $in: orders.map(o => o._id) } } },

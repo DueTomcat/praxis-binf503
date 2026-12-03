@@ -23,12 +23,15 @@ async function pending(req, order, session) {
     'This version is closed. Open the current design.');
   return design;
 }
-const comment = changeOrder('customer', async (req, order, session) => {
-  const design = await pending(req, order, session);
-  const { x, y, text } = req.body || {};
+function addPin(design, userId, pin) {
+  const { x, y, text } = pin || {};
   if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) throw new HttpError(400, 'Choose a point inside the image.');
   allowed(design.comments.length < 80, 'This design has reached its feedback limit.');
-  design.comments.push({ user: req.user.id, text: textField(text, 'feedback', 600), x, y });
+  design.comments.push({ user: userId, text: textField(text, 'feedback', 600), x, y });
+}
+const comment = changeOrder('customer', async (req, order, session) => {
+  const design = await pending(req, order, session);
+  addPin(design, req.user.id, req.body);
   await design.save({ session });
 }, 201);
 const decide = changeOrder('customer', async (req, order, session) => {
@@ -39,6 +42,7 @@ const decide = changeOrder('customer', async (req, order, session) => {
     order.approvedDesign = design._id;
     order.status = 'ready';
   } else if (decision === 'revise') {
+    if (req.body.pin) addPin(design, req.user.id, req.body.pin);
     design.feedback = textField(feedback, 'revision note', 1000, false);
     if (!design.feedback && !design.comments.length) throw new HttpError(400, 'Add a pin or explain the revision.');
     design.status = 'changes_requested';

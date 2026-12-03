@@ -31,7 +31,8 @@ async function start() {
     await connectDB(process.env.MONGODB_URI);
     await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   }
-  app.listen(3000, () => console.log('Kustomize API listening on http://localhost:3000'));
+  const port = Number(process.env.KUSTOMIZE_API_PORT || 3000);
+  app.listen(port, () => console.log('Kustomize API listening on http://localhost:' + port));
 }
 
 if (require.main === module) {

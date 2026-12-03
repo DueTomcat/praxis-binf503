@@ -1,20 +1,72 @@
 import React from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
+import { Icon } from './Identity';
 import { Wordmark } from './ui';
 
 export default function Layout() {
-  const { user, logout } = useAuth();
-  const location = useLocation();
-  const view = new URLSearchParams(location.search).get('view') || 'all';
-  const current = location.pathname === '/orders' ? view : '';
-  const studio = user.role === 'business';
-  const destinations = [['all', 'All orders', '≡'], [studio ? 'production' : 'draft', studio ? 'In production' : 'Draft orders', studio ? '◷' : '◇'], ['completed', 'Completed', '✓']];
-  return <div className="shell"><a className="skip" href="#content">Skip to content</a>
-    <aside className="sidebar"><Wordmark light /><div className="rail-group"><span className="rail-label">{studio ? 'Business workspace' : 'Customer workspace'}</span>
-      <nav aria-label="Workspace">{destinations.map(([value,label,icon]) => <Link key={value} to={'/orders' + (value === 'all' ? '' : '?view=' + value)} aria-current={current === value ? 'page' : undefined}>
-        <span aria-hidden="true" className="nav-symbol">{icon}</span>{label}</Link>)}</nav></div>
-      <div className="profile"><span className="avatar" aria-hidden="true">{(user.businessName || user.name).charAt(0).toUpperCase()}</span>
-        <div><strong>{user.businessName || user.name}</strong><button className="signout" onClick={logout}>Sign out</button></div></div>
-    </aside><main className="canvas" id="content"><Outlet /></main></div>;
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const maker = user?.role === 'business';
+  const links = maker
+    ? [
+        ['/orders', 'orders', 'Work queue'],
+        ['/profile', 'profile', 'Studio profile'],
+      ]
+    : [
+        ['/', 'explore', 'Explore'],
+        ['/orders', 'orders', 'My orders'],
+        ['/profile', 'profile', 'Profile'],
+      ];
+  const nav = links.map(([url, icon, label]) => (
+    <NavLink
+      key={url}
+      end={url === '/'}
+      to={url}
+      className={({ isActive }) =>
+        isActive || (url === '/' && pathname.startsWith('/studios/')) ? 'nav-item selected' : 'nav-item'
+      }
+    >
+      <Icon name={icon} size={18} />
+      <span>{label}</span>
+    </NavLink>
+  ));
+  return (
+    <div className="app-shell">
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <header className="topbar">
+        <div className="top-inner">
+          <Wordmark home={pathname === '/'} />
+          {user && (
+            <nav aria-label="Main navigation" className="desktop-nav">
+              {nav}
+            </nav>
+          )}
+          {user ? (
+            <Link to="/profile" className="account-chip">
+              <span className="avatar">{user.name.charAt(0)}</span>
+              <span>{user.name.split(' ')[0]}</span>
+            </Link>
+          ) : (
+            <div className="guest-nav">
+              <Link to="/login">Sign in</Link>
+              <Link className="primary compact" to="/register">
+                Create an account
+              </Link>
+            </div>
+          )}
+        </div>
+      </header>
+      <main id="content" className="page-body">
+        <Outlet />
+      </main>
+      {user && (
+        <nav aria-label="Mobile navigation" className="mobile-nav">
+          {nav}
+        </nav>
+      )}
+    </div>
+  );
 }

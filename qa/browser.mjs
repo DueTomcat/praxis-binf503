@@ -18,14 +18,18 @@ const dbName = 'kustomize_ui_' + randomBytes(8).toString('hex');
 const databaseURI = testUri.replace(/^(mongodb(?:\+srv)?:\/\/[^/?]+)(?:\/[^?]*)?(\?.*)?$/, (_, host, query) => host + '/' + dbName + (query || ''));
 assert.ok(databaseURI.includes('/' + dbName));
 const secret = randomBytes(32).toString('hex');
-const api = 'http://127.0.0.1:3000';
-const home = 'http://localhost:5173';
+const apiPort = process.env.KUSTOMIZE_QA_API_PORT || '3000';
+const webPort = process.env.KUSTOMIZE_QA_WEB_PORT || '5173';
+const api = 'http://127.0.0.1:' + apiPort;
+const home = 'http://localhost:' + webPort;
 const children = [];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 function start(folder, script, extra = {}) {
-  const args = [process.env.npm_execpath, ...script];
+  const args = process.platform === 'win32'
+    ? (folder === 'backend' ? ['server.js'] : ['node_modules/vite/bin/vite.js', '--configLoader', 'native'])
+    : [process.env.npm_execpath, ...script];
   const child = spawn(process.execPath, args, { cwd: path.join(root, folder), stdio: 'inherit', detached: process.platform !== 'win32',
-    env: { ...process.env, ...extra } });
+    env: { ...process.env, KUSTOMIZE_API_PORT: apiPort, KUSTOMIZE_WEB_PORT: webPort, ...extra } });
   children.push(child);
   return child;
 }
@@ -39,7 +43,9 @@ async function ready(url) {
 async function stop(child) {
   if (!child || child.exitCode !== null || child.signalCode) return;
   if (process.platform === 'win32') {
-    await new Promise(resolve => spawn('taskkill', ['/PID', String(child.pid), '/T', '/F']).once('exit', resolve));
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    child.kill();
+    await exited;
   } else {
     try { process.kill(-child.pid, 'SIGTERM'); } catch {}
   }

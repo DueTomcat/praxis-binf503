@@ -1,72 +1,376 @@
 import React, { useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from './auth';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from './api';
-import { Badge, date, Empty, LoadState, Notice, orderNumber, otherParty, SpecFields, useData } from './ui';
+import { useAuth } from './auth';
+import { Empty, LoadState, Notice, PrivateImage, SpecFields, useData } from './ui';
+import { Icon, ImageFallback, MakerLink, ProgressTrack, studioName } from './Identity';
+import { orderStage } from './stage';
 
+function OrderCard({ order }) {
+  const stage = orderStage(order),
+    path = '/orders/' + order._id;
+  return (
+    <article className="order-widget">
+      <Link to={path} className="order-picture" aria-label={'Open ' + order.title}>
+        {order.previewFile ? (
+          <PrivateImage path={path + '/files/' + order.previewFile} alt={order.title} />
+        ) : (
+          <ImageFallback name={order.title} maker={order.business} />
+        )}
+      </Link>
+      <div className="widget-body">
+        <MakerLink maker={order.business} />
+        <h2>
+          <Link to={path}>{order.title}</Link>
+        </h2>
+        <p className={'order-message' + (stage.attention ? ' attention' : '')}>
+          <i aria-hidden="true" />
+          {stage.title}
+        </p>
+        <ProgressTrack stage={stage} />
+        {order.status === 'in_progress' && (
+          <small>
+            {order.stepsDone} of {order.stepCount} making steps complete
+          </small>
+        )}
+        <Link
+          className={stage.attention ? 'primary widget-action' : 'widget-action quiet-action'}
+          to={order.status === 'submitted' && !order.pendingChange ? path + '?tab=brief' : path}
+        >
+          {stage.action}
+          <Icon name="arrow" size={16} />
+        </Link>
+      </div>
+    </article>
+  );
+}
+function Queue({ orders }) {
+  const [search, setSearch] = useState('');
+  const rows = orders.filter((o) =>
+    (o.title + ' ' + o.customer.name).toLowerCase().includes(search.trim().toLowerCase())
+  );
+  const groups = [
+    ['Needs attention', (o) => orderStage(o, true).attention],
+    ['In the making', (o) => o.status === 'in_progress'],
+    [
+      'Waiting on the customer',
+      (o) => !orderStage(o, true).attention && !['in_progress', 'completed'].includes(o.status),
+    ],
+    ['Completed', (o) => o.status === 'completed'],
+  ];
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Work queue</h1>
+          <p>Your next actions, grouped by what needs doing.</p>
+        </div>
+        <Link className="primary" to="/orders/new">
+          Start a request <Icon name="arrow" size={16} />
+        </Link>
+      </div>
+      <label className="search queue-search">
+        <Icon name="search" size={18} />
+        <input
+          type="search"
+          aria-label="Search orders"
+          placeholder="Search orders or customers"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      {!rows.length && (
+        <Empty title={search ? 'No matching orders' : 'Your queue is clear'}>
+          {search ? 'Try a different name.' : 'New requests from your studio page will appear here.'}
+        </Empty>
+      )}
+      {groups.map(([title, filter]) => {
+        const group = rows.filter(filter);
+        if (!group.length) return null;
+        const content = group.map((o) => {
+          const stage = orderStage(o, true);
+          return (
+            <Link className="queue-row" key={o._id} to={'/orders/' + o._id}>
+              <span className="queue-image">
+                {o.previewFile ? (
+                  <PrivateImage path={'/orders/' + o._id + '/files/' + o.previewFile} alt="" />
+                ) : (
+                  <Icon name="bag" />
+                )}
+              </span>
+              <span className="queue-name">
+                <strong>{o.title}</strong>
+                <small>{o.customer.name}</small>
+              </span>
+              <span className="queue-task">{stage.title}</span>
+              <Icon name="arrow" size={16} />
+            </Link>
+          );
+        });
+        return title === 'Completed' ? (
+          <details className="queue-group disclosure" key={title}>
+            <summary>Completed ({group.length})</summary>
+            {content}
+          </details>
+        ) : (
+          <section className="queue-group" key={title}>
+            <h2>
+              {title} <small>{group.length}</small>
+            </h2>
+            {content}
+          </section>
+        );
+      })}
+    </>
+  );
+}
 export function Orders() {
   const { user } = useAuth();
   const { data, error, refresh } = useData('/orders');
-  const [query, setQuery] = useState('');
-  const [params] = useSearchParams();
-  const view = params.get('view');
-  const business = user.role === 'business';
-  const statuses = { production: 'in_progress', draft: 'draft', completed: 'completed' };
-  const title = { production: 'In production', draft: 'Draft orders', completed: 'Completed orders' }[view] || 'All orders';
-  const rows = (data || []).filter(o => (!statuses[view] || o.status === statuses[view]) &&
-    (o.title + ' ' + otherParty(o, user.role) + ' ' + orderNumber(o._id)).toLowerCase().includes(query.toLowerCase()));
-  return <><div className="crumb">Workspace <span>/</span> Orders</div><div className="page-head"><div><h1>{title}</h1>
-    <p>{business ? 'Requests and work in progress at your business.' : 'Your requests, approvals and finished orders.'}</p></div>
-    {!business && <Link className="primary" to="/orders/new">+ New order</Link>}</div>
-    <div className="register-toolbar"><label className="search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search orders" placeholder={business ? 'Search orders or customers' : 'Search orders or businesses'} value={query} onChange={e=>setQuery(e.target.value)} /></label>
-      <span>{rows.length} {rows.length === 1 ? 'order' : 'orders'}</span></div>
-    {!data ? <LoadState error={error} retry={refresh} /> : <><Notice error>{error}</Notice>
-      {!rows.length ? <Empty title={query ? 'No matching orders' : view ? 'No orders here yet' : 'Your order register is empty'}>{query ? 'Try another title or name.' : business ? 'Submitted requests from customers will appear here.' : 'Create a draft when you have a piece in mind.'}</Empty> :
-      <div className="order-list"><div className="order-row list-head"><span>Order</span><span>{business ? 'Customer' : 'Business'}</span><span>Status</span><span>Updated</span></div>
-      {rows.map(o => <Link className="order-row" key={o._id} to={'/orders/' + o._id}><span className="order-cell"><small>#{orderNumber(o._id)}</small><strong>{o.title}</strong></span>
-        <span className="party">{otherParty(o,user.role)}</span><span><Badge value={o.pendingChange ? 'change_pending' : o.status} /></span><time>{date(o.updatedAt)}</time></Link>)}</div>}</>}
-  </>;
+  const [filter, setFilter] = useState('All');
+  if (!data) return <LoadState error={error} retry={refresh} />;
+  if (user.role === 'business')
+    return (
+      <>
+        <Notice error>{error}</Notice>
+        <Queue orders={data} />
+      </>
+    );
+  const priority = (o) => (orderStage(o).attention ? 0 : o.status === 'completed' ? 2 : 1);
+  const rows = data
+    .filter(
+      (o) => filter === 'All' || (filter === 'Active' ? o.status !== 'completed' : o.status === 'completed')
+    )
+    .sort((first, second) => priority(first) - priority(second));
+  return (
+    <div className="customer-orders">
+      <div className="page-head">
+        <div>
+          <h1>My orders</h1>
+          <p>Your custom pieces, from first request to finishing touches.</p>
+        </div>
+        <Link className="subtle" to="/">
+          Explore makers <Icon name="arrow" size={15} />
+        </Link>
+      </div>
+      <div className="filters">
+        {['All', 'Active', 'Completed'].map((v) => (
+          <button key={v} aria-pressed={filter === v} onClick={() => setFilter(v)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      <Notice error>{error}</Notice>
+      {rows.length ? (
+        <div className="widget-grid">
+          {rows.map((o) => (
+            <OrderCard key={o._id} order={o} />
+          ))}
+        </div>
+      ) : (
+        <Empty title={filter === 'Completed' ? 'No finished orders yet' : 'No orders here yet'}>
+          <Link to="/">Explore studios to start a custom piece</Link>
+        </Empty>
+      )}
+    </div>
+  );
 }
 
-export function BriefForm({ order, onSave, onCancel, busy }) {
-  const { data: businesses, error, refresh } = useData('/businesses');
+export function BriefForm({ order, maker, onSave, onCancel, busy, business = false, customers = [] }) {
   const [rows, setRows] = useState(order?.specifications || []);
-  async function submit(event) {
-    event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
-    await onSave({ ...fields, quantity: Number(fields.quantity), specifications: rows });
+  const [files, setFiles] = useState([]),
+    [fileError, setFileError] = useState('');
+  const [customer, setCustomer] = useState(customers.length ? customers[0]._id : '');
+  function submit(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const intent = e.nativeEvent.submitter?.value || 'send';
+    onSave({ ...data, quantity: Number(data.quantity || 1), specifications: rows }, files, intent);
   }
-  if (!businesses) return <LoadState error={error} retry={refresh} />;
-  if (!businesses.length) return <Empty title="No businesses have registered yet">A maker can register a business account to receive requests. Their business will appear here.</Empty>;
-  return <form className="stack brief-form" onSubmit={submit}>
-    <label>Order title<input name="title" required maxLength="100" defaultValue={order?.title} placeholder="e.g. Oak entry bench" /></label>
-    <div className="form-pair"><label>Business<select aria-label="Business" name="business" required defaultValue={order?.business?._id || ''}><option value="" disabled>Select a business</option>
-      {businesses.map(b => <option key={b._id} value={b._id}>{b.businessName || b.name}</option>)}</select></label>
-      <label>Quantity<input name="quantity" type="number" min="1" max="100000" required defaultValue={order?.quantity || 1} /></label></div>
-    <label>Description <span className="optional">Optional</span><textarea name="description" rows="3" maxLength="2500" defaultValue={order?.description} placeholder="What would you like made?" /></label>
-    <SpecFields rows={rows} setRows={setRows} />
-    <div className="actions"><button className="primary" disabled={busy}>{busy ? 'Saving…' : order ? 'Save brief' : 'Create draft'}</button>
-      <button type="button" onClick={onCancel}>Cancel</button></div>
-  </form>;
+  return (
+    <form className="stack brief-form" onSubmit={submit}>
+      {maker && <MakerLink maker={maker} />}
+      {business && (
+        <fieldset>
+          <legend>Who is this for?</legend>
+          {customers.length > 0 && (
+            <label>
+              Returning customer
+              <select name="customer" value={customer} onChange={(e) => setCustomer(e.target.value)}>
+                <option value="">Use a customer's invitation code</option>
+                {customers.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!customer && (
+            <label>
+              Customer invitation code
+              <input name="customerCode" required autoComplete="off" />
+              <small>The customer can copy this from their profile.</small>
+            </label>
+          )}
+        </fieldset>
+      )}
+      <label>
+        What would you like made?
+        <input
+          name="title"
+          required
+          maxLength="100"
+          defaultValue={order?.title}
+          placeholder="e.g. An embroidered hoodie"
+        />
+      </label>
+      <label>
+        Details <small>Optional</small>
+        <textarea
+          name="description"
+          rows="3"
+          maxLength="2500"
+          defaultValue={order?.description}
+          placeholder="Tell the maker what you have in mind."
+        />
+      </label>
+      {!business && !order && (
+        <label>
+          Reference images <small>Optional</small>
+          <input
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const chosen = Array.from(e.target.files);
+              const invalid =
+                chosen.length > 5 ||
+                chosen.some(
+                  (f) =>
+                    f.size > 3 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type)
+                );
+              setFileError(
+                invalid ? 'Choose up to five JPEG, PNG or WebP images, each no larger than 3 MB.' : ''
+              );
+              setFiles(invalid ? [] : chosen);
+            }}
+          />
+        </label>
+      )}
+      <Notice error>{fileError}</Notice>
+      <details
+        className="disclosure"
+        open={order && (order.quantity > 1 || rows.length > 0) ? true : undefined}
+      >
+        <summary>Quantity and specifications</summary>
+        <label>
+          Quantity
+          <input
+            name="quantity"
+            type="number"
+            min="1"
+            max="100000"
+            defaultValue={order?.quantity || 1}
+            required
+          />
+        </label>
+        <SpecFields rows={rows} setRows={setRows} />
+      </details>
+      <div className="actions">
+        <button className="primary" type="submit" value="send" disabled={busy || !!fileError}>
+          {busy ? 'Saving…' : order ? 'Save brief' : business ? 'Send to customer' : 'Send request'}
+        </button>
+        {!order && !business && (
+          <button type="submit" value="draft" disabled={busy || !!fileError}>
+            Save draft
+          </button>
+        )}
+        <button className="text-button" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
 }
 
+function RequestForm({ maker, business, customers }) {
+  const navigate = useNavigate(),
+    key = useRef(crypto.randomUUID()),
+    working = useRef(false);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  async function save(fields, files, intent) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError('');
+    let id;
+    try {
+      const result = await api(business ? '/orders/from-business' : '/orders', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key.current },
+        body: business ? fields : { ...fields, business: maker._id },
+      });
+      id = result.id;
+      const path = '/orders/' + id;
+      for (const file of files)
+        await api(path + '/references', {
+          method: 'POST',
+          body: file,
+          headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+        });
+      if (!business && intent === 'send') await api(path + '/submit', { method: 'POST' });
+      navigate(path, { replace: true });
+    } catch (e) {
+      if (id)
+        navigate('/orders/' + id + '?tab=brief', {
+          replace: true,
+          state: {
+            notice: 'Your request was saved. Check the attachments and send it when ready. ' + e.message,
+          },
+        });
+      else setError(e.message);
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="form-sheet">
+      <Link className="back-link" to={business ? '/orders' : '/studios/' + maker._id}>
+        <Icon name="back" size={15} />
+        {business ? 'Work queue' : studioName(maker)}
+      </Link>
+      <h1>{business ? 'Start a customer request' : 'Request a custom piece'}</h1>
+      <Notice error>{error}</Notice>
+      <BriefForm
+        maker={maker}
+        business={business}
+        customers={customers}
+        onSave={save}
+        busy={busy}
+        onCancel={() => navigate(business ? '/orders' : '/studios/' + maker._id)}
+      />
+    </div>
+  );
+}
+function RequestData({ business, id }) {
+  const { data, error, refresh } = useData(business ? '/studio/customers' : '/studios/' + id);
+  return data ? (
+    <RequestForm maker={business ? null : data} business={business} customers={business ? data : []} />
+  ) : (
+    <LoadState error={error} retry={refresh} />
+  );
+}
 export function NewOrder() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const key = useRef(crypto.randomUUID());
-  if (user.role !== 'customer') return <Empty title="Customers create order requests"><Link to="/orders">Back to orders</Link></Empty>;
-  async function save(body) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const result = await api('/orders', { method: 'POST', body, headers: { 'Idempotency-Key': key.current } });
-      navigate('/orders/' + result.id);
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
-  }
-  return <><div className="crumb"><Link to="/orders">Orders</Link><span>/</span>New order</div>
-    <div className="page-head"><div><h1>New order</h1><p>Start with a brief. Add reference images before sending it to the business.</p></div></div>
-    <section className="form-sheet"><Notice error>{error}</Notice><BriefForm busy={busy} onSave={save} onCancel={() => navigate('/orders')} /></section></>;
+  const [params] = useSearchParams();
+  const id = params.get('studio');
+  const business = user.role === 'business';
+  return !business && !id ? (
+    <Navigate to="/" replace />
+  ) : (
+    <RequestData key={id || 'maker'} business={business} id={id} />
+  );
 }
