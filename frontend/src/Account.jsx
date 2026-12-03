@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api } from './api';
 import { useAuth } from './auth';
+import { Wordmark } from './ui';
 
 export default function Account({ register = false }) {
   const { user, signIn } = useAuth();
@@ -25,7 +26,7 @@ export default function Account({ register = false }) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  return <main className="account"><Link className="back" to="/">← Home</Link>
+  return <div className="public-page"><header className="public-header"><Wordmark /><Link className="quiet-link" to="/">Back to home</Link></header><main className="account-shell"><div className="account">
     <h1>{register ? 'Create an account' : 'Welcome back'}</h1>
     <p>{register ? 'Choose how you’ll work on orders.' : 'Sign in to open your orders.'}</p>
     <form onSubmit={submit} className="stack">
@@ -39,5 +40,5 @@ export default function Account({ register = false }) {
       <button className="primary" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
     </form>
     <p>{register ? 'Already have an account? ' : 'New to Kustomize? '}<Link to={register ? '/login' : '/register'} state={location.state}>{register ? 'Sign in' : 'Create an account'}</Link></p>
-  </main>;
+  </div><div className="account-art"><img src="/oak-bench.webp" alt="" /></div></main></div>;
 }
